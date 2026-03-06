@@ -141,123 +141,148 @@ app.get('/folio/:folio', requireAuth, (req, res) => {
 
 // List folios with filters
 app.get('/api/folios', requireAuth, (req, res) => {
-  const db = getDb();
-  const { search, estado, page = 1, limit = 20 } = req.query;
-  const offset = (parseInt(page) - 1) * parseInt(limit);
+  try {
+    const db = getDb();
+    const { search, estado, page = 1, limit = 20 } = req.query;
+    const offset = (parseInt(page) - 1) * parseInt(limit);
 
-  let where = '1=1';
-  const params = [];
+    let where = '1=1';
+    const params = [];
 
-  if (search) {
-    where += ' AND (f.folio LIKE ? OR c.razon_social LIKE ? OR c.buc LIKE ? OR f.comentarios LIKE ?)';
-    const s = `%${search}%`;
-    params.push(s, s, s, s);
+    if (search) {
+      where += ' AND (f.folio LIKE ? OR c.razon_social LIKE ? OR c.buc LIKE ? OR f.comentarios LIKE ?)';
+      const s = `%${search}%`;
+      params.push(s, s, s, s);
+    }
+    if (estado) {
+      where += ' AND f.estado = ?';
+      params.push(estado);
+    }
+
+    const countSql = `SELECT COUNT(*) as total FROM folios f LEFT JOIN caratula_negocios c ON f.id = c.folio_id WHERE ${where}`;
+    const total = db.prepare(countSql).get(...params).total;
+
+    const sql = `
+      SELECT f.folio, f.estado, f.comentarios, f.created_at, f.updated_at,
+             c.razon_social, c.buc
+      FROM folios f
+      LEFT JOIN caratula_negocios c ON f.id = c.folio_id
+      WHERE ${where}
+      ORDER BY f.created_at DESC
+      LIMIT ? OFFSET ?
+    `;
+    params.push(parseInt(limit), offset);
+    const rows = db.prepare(sql).all(...params);
+
+    res.json({ data: rows, total, page: parseInt(page), limit: parseInt(limit) });
+  } catch (err) {
+    console.error('Error listing folios:', err);
+    res.status(500).json({ error: 'Error al consultar folios: ' + err.message });
   }
-  if (estado) {
-    where += ' AND f.estado = ?';
-    params.push(estado);
-  }
-
-  const countSql = `SELECT COUNT(*) as total FROM folios f LEFT JOIN caratula_negocios c ON f.id = c.folio_id WHERE ${where}`;
-  const total = db.prepare(countSql).get(...params).total;
-
-  const sql = `
-    SELECT f.folio, f.estado, f.comentarios, f.created_at, f.updated_at,
-           c.razon_social, c.buc
-    FROM folios f
-    LEFT JOIN caratula_negocios c ON f.id = c.folio_id
-    WHERE ${where}
-    ORDER BY f.created_at DESC
-    LIMIT ? OFFSET ?
-  `;
-  params.push(parseInt(limit), offset);
-  const rows = db.prepare(sql).all(...params);
-
-  res.json({ data: rows, total, page: parseInt(page), limit: parseInt(limit) });
 });
 
 // Create new folio
 app.post('/api/folios', requireRole('captura', 'admin'), (req, res) => {
-  const db = getDb();
-  let folio = generateFolio();
+  try {
+    const db = getDb();
+    let folio = generateFolio();
 
-  // Ensure unique
-  while (db.prepare('SELECT id FROM folios WHERE folio = ?').get(folio)) {
-    folio = generateFolio();
+    // Ensure unique
+    while (db.prepare('SELECT id FROM folios WHERE folio = ?').get(folio)) {
+      folio = generateFolio();
+    }
+
+    const result = db.prepare('INSERT INTO folios (folio, estado, created_by) VALUES (?, ?, ?)').run(folio, 'Registrado', req.session.user.id);
+    const folioId = result.lastInsertRowid;
+
+    // Save all sections
+    saveCaratula(db, folioId, req.body.caratula || {});
+    saveActaConstitutiva(db, folioId, req.body.actaConstitutiva || {});
+    saveActaPoderes(db, folioId, req.body.actaPoderes || {});
+    saveContratoTipo(db, folioId, req.body.contratoTipo || {});
+
+    if (req.body.contratoTipo && req.body.contratoTipo.tipo_contrato === 'JUR-164') {
+      saveJur164(db, folioId, req.body.jur164 || {});
+    } else if (req.body.contratoTipo && req.body.contratoTipo.tipo_contrato === 'JUR-875') {
+      saveJur875(db, folioId, req.body.jur875 || {});
+    }
+
+    res.json({ success: true, folio, folioId });
+  } catch (err) {
+    console.error('Error creating folio:', err);
+    res.status(500).json({ error: 'Error al crear folio: ' + err.message });
   }
-
-  const result = db.prepare('INSERT INTO folios (folio, estado, created_by) VALUES (?, ?, ?)').run(folio, 'Registrado', req.session.user.id);
-  const folioId = result.lastInsertRowid;
-
-  // Save all sections
-  saveCaratula(db, folioId, req.body.caratula || {});
-  saveActaConstitutiva(db, folioId, req.body.actaConstitutiva || {});
-  saveActaPoderes(db, folioId, req.body.actaPoderes || {});
-  saveContratoTipo(db, folioId, req.body.contratoTipo || {});
-
-  if (req.body.contratoTipo && req.body.contratoTipo.tipo_contrato === 'JUR-164') {
-    saveJur164(db, folioId, req.body.jur164 || {});
-  } else if (req.body.contratoTipo && req.body.contratoTipo.tipo_contrato === 'JUR-875') {
-    saveJur875(db, folioId, req.body.jur875 || {});
-  }
-
-  res.json({ success: true, folio, folioId });
 });
 
 // Update folio data
 app.put('/api/folios/:folio', requireRole('captura', 'admin'), (req, res) => {
-  const db = getDb();
-  const folioRecord = db.prepare('SELECT * FROM folios WHERE folio = ?').get(req.params.folio);
-  if (!folioRecord) return res.status(404).json({ error: 'Folio no encontrado' });
+  try {
+    const db = getDb();
+    const folioRecord = db.prepare('SELECT * FROM folios WHERE folio = ?').get(req.params.folio);
+    if (!folioRecord) return res.status(404).json({ error: 'Folio no encontrado' });
 
-  const folioId = folioRecord.id;
-  db.prepare('UPDATE folios SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(folioId);
+    const folioId = folioRecord.id;
+    db.prepare('UPDATE folios SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(folioId);
 
-  // Upsert all sections
-  upsertCaratula(db, folioId, req.body.caratula || {});
-  upsertActaConstitutiva(db, folioId, req.body.actaConstitutiva || {});
-  upsertActaPoderes(db, folioId, req.body.actaPoderes || {});
-  upsertContratoTipo(db, folioId, req.body.contratoTipo || {});
+    // Upsert all sections
+    upsertCaratula(db, folioId, req.body.caratula || {});
+    upsertActaConstitutiva(db, folioId, req.body.actaConstitutiva || {});
+    upsertActaPoderes(db, folioId, req.body.actaPoderes || {});
+    upsertContratoTipo(db, folioId, req.body.contratoTipo || {});
 
-  // Clear and re-save contract-specific data
-  db.prepare('DELETE FROM jur164 WHERE folio_id = ?').run(folioId);
-  db.prepare('DELETE FROM jur875 WHERE folio_id = ?').run(folioId);
+    // Clear and re-save contract-specific data
+    db.prepare('DELETE FROM jur164 WHERE folio_id = ?').run(folioId);
+    db.prepare('DELETE FROM jur875 WHERE folio_id = ?').run(folioId);
 
-  if (req.body.contratoTipo && req.body.contratoTipo.tipo_contrato === 'JUR-164') {
-    saveJur164(db, folioId, req.body.jur164 || {});
-  } else if (req.body.contratoTipo && req.body.contratoTipo.tipo_contrato === 'JUR-875') {
-    saveJur875(db, folioId, req.body.jur875 || {});
+    if (req.body.contratoTipo && req.body.contratoTipo.tipo_contrato === 'JUR-164') {
+      saveJur164(db, folioId, req.body.jur164 || {});
+    } else if (req.body.contratoTipo && req.body.contratoTipo.tipo_contrato === 'JUR-875') {
+      saveJur875(db, folioId, req.body.jur875 || {});
+    }
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error updating folio:', err);
+    res.status(500).json({ error: 'Error al actualizar folio: ' + err.message });
   }
-
-  res.json({ success: true });
 });
 
 // Update status
 app.patch('/api/folios/:folio/estado', requireRole('admin'), (req, res) => {
-  const db = getDb();
-  const { estado, comentarios } = req.body;
-  const validStates = ['Registrado', 'Rechazado', 'En Proceso', 'Pendiente de Información', 'Enviado a Contraloría', 'Rechazado por Contraloría', 'Aprobado por Contraloría'];
-  if (!validStates.includes(estado)) {
-    return res.status(400).json({ error: 'Estado inválido' });
+  try {
+    const db = getDb();
+    const { estado, comentarios } = req.body;
+    const validStates = ['Registrado', 'Rechazado', 'En Proceso', 'Pendiente de Información', 'Enviado a Contraloría', 'Rechazado por Contraloría', 'Aprobado por Contraloría'];
+    if (!validStates.includes(estado)) {
+      return res.status(400).json({ error: 'Estado inválido' });
+    }
+    const result = db.prepare('UPDATE folios SET estado = ?, comentarios = ?, updated_at = CURRENT_TIMESTAMP WHERE folio = ?').run(estado, comentarios || '', req.params.folio);
+    if (result.changes === 0) return res.status(404).json({ error: 'Folio no encontrado' });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error updating estado:', err);
+    res.status(500).json({ error: 'Error al actualizar estado: ' + err.message });
   }
-  const result = db.prepare('UPDATE folios SET estado = ?, comentarios = ?, updated_at = CURRENT_TIMESTAMP WHERE folio = ?').run(estado, comentarios || '', req.params.folio);
-  if (result.changes === 0) return res.status(404).json({ error: 'Folio no encontrado' });
-  res.json({ success: true });
 });
 
 // File upload
 app.post('/api/folios/:folio/archivos', requireRole('captura', 'admin'), upload.array('files', 20), (req, res) => {
-  const db = getDb();
-  const folioRecord = db.prepare('SELECT * FROM folios WHERE folio = ?').get(req.params.folio);
-  if (!folioRecord) return res.status(404).json({ error: 'Folio no encontrado' });
+  try {
+    const db = getDb();
+    const folioRecord = db.prepare('SELECT * FROM folios WHERE folio = ?').get(req.params.folio);
+    if (!folioRecord) return res.status(404).json({ error: 'Folio no encontrado' });
 
-  const insertFile = db.prepare('INSERT INTO archivos (folio_id, nombre_original, nombre_archivo, tipo_mime, tamano) VALUES (?, ?, ?, ?, ?)');
-  const files = [];
-  for (const file of req.files) {
-    insertFile.run(folioRecord.id, file.originalname, file.filename, file.mimetype, file.size);
-    files.push({ nombre_original: file.originalname, nombre_archivo: file.filename, tipo_mime: file.mimetype, tamano: file.size });
+    const insertFile = db.prepare('INSERT INTO archivos (folio_id, nombre_original, nombre_archivo, tipo_mime, tamano) VALUES (?, ?, ?, ?, ?)');
+    const files = [];
+    for (const file of req.files) {
+      insertFile.run(folioRecord.id, file.originalname, file.filename, file.mimetype, file.size);
+      files.push({ nombre_original: file.originalname, nombre_archivo: file.filename, tipo_mime: file.mimetype, tamano: file.size });
+    }
+    res.json({ success: true, files });
+  } catch (err) {
+    console.error('Error uploading files:', err);
+    res.status(500).json({ error: 'Error al subir archivos: ' + err.message });
   }
-  res.json({ success: true, files });
 });
 
 // Get files for a folio
@@ -401,6 +426,16 @@ function saveJur875(db, folioId, d) {
     d.comision_hasta_30 || '', d.comision_31_60 || '', d.comision_61_90 || '', d.comision_mayor_91 || ''
   );
 }
+
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error('Unhandled error:', err);
+  if (req.path.startsWith('/api/')) {
+    res.status(500).json({ error: 'Error interno del servidor: ' + err.message });
+  } else {
+    res.status(500).render('error', { message: 'Error interno del servidor' });
+  }
+});
 
 // Initialize DB on startup
 getDb();

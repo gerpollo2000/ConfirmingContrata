@@ -743,7 +743,8 @@ async function saveNew() {
       showToast('Error: ' + (result.error || 'Error desconocido'), 'error');
     }
   } catch (err) {
-    showToast('Error de conexión', 'error');
+    console.error('Error de conexión:', err);
+    showToast('Error de conexión: ' + err.message, 'error');
   }
 }
 
@@ -763,7 +764,8 @@ async function saveExisting() {
       showToast('Error: ' + (result.error || 'Error desconocido'), 'error');
     }
   } catch (err) {
-    showToast('Error de conexión', 'error');
+    console.error('Error de conexión:', err);
+    showToast('Error de conexión: ' + err.message, 'error');
   }
 }
 
@@ -784,7 +786,8 @@ async function updateEstado() {
       showToast('Error: ' + (result.error || 'Error desconocido'), 'error');
     }
   } catch (err) {
-    showToast('Error de conexión', 'error');
+    console.error('Error de conexión:', err);
+    showToast('Error de conexión: ' + err.message, 'error');
   }
 }
 
@@ -837,7 +840,8 @@ async function uploadFiles(files) {
       showToast('Error al subir archivos', 'error');
     }
   } catch (err) {
-    showToast('Error de conexión', 'error');
+    console.error('Error de conexión:', err);
+    showToast('Error de conexión: ' + err.message, 'error');
   }
 }
 
@@ -852,7 +856,8 @@ async function deleteFile(id) {
       showToast('Archivo eliminado', 'success');
     }
   } catch (err) {
-    showToast('Error de conexión', 'error');
+    console.error('Error de conexión:', err);
+    showToast('Error de conexión: ' + err.message, 'error');
   }
 }
 </script>
