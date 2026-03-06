@@ -1,0 +1,859 @@
+<%- include('layout-header') %>
+<div class="container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title"><%= mode === 'create' ? 'Nueva Captura' : (mode === 'view' ? 'Consulta de Folio' : 'Editar Folio') %></h1>
+      <p class="page-subtitle">
+        <% if (mode === 'create') { %>Complete la información para generar un nuevo folio<% } %>
+        <% if (mode === 'edit') { %>Modifique la información del folio<% } %>
+        <% if (mode === 'view') { %>Información del folio (solo lectura)<% } %>
+      </p>
+    </div>
+    <% if (folio) { %>
+      <div class="folio-display">
+        <span class="folio-label">Folio</span>
+        <span class="folio-number"><%= folio %></span>
+      </div>
+    <% } %>
+  </div>
+
+  <% if (data && data.folio && user.role === 'admin') { %>
+  <div class="status-panel">
+    <h3>&#9881; Gestión de Estado de Operación</h3>
+    <div class="status-select-group">
+      <div class="form-group">
+        <label>Estado Actual</label>
+        <select id="estadoSelect" class="form-control">
+          <option value="Registrado" <%= data.folio.estado === 'Registrado' ? 'selected' : '' %>>Registrado</option>
+          <option value="Rechazado" <%= data.folio.estado === 'Rechazado' ? 'selected' : '' %>>Rechazado</option>
+          <option value="En Proceso" <%= data.folio.estado === 'En Proceso' ? 'selected' : '' %>>En Proceso</option>
+          <option value="Pendiente de Información" <%= data.folio.estado === 'Pendiente de Información' ? 'selected' : '' %>>Pendiente de Información</option>
+          <option value="Enviado a Contraloría" <%= data.folio.estado === 'Enviado a Contraloría' ? 'selected' : '' %>>Enviado a Contraloría</option>
+          <option value="Rechazado por Contraloría" <%= data.folio.estado === 'Rechazado por Contraloría' ? 'selected' : '' %>>Rechazado por Contraloría</option>
+          <option value="Aprobado por Contraloría" <%= data.folio.estado === 'Aprobado por Contraloría' ? 'selected' : '' %>>Aprobado por Contraloría</option>
+        </select>
+      </div>
+      <div class="form-group" style="flex:2">
+        <label>Comentarios</label>
+        <input type="text" id="comentariosInput" class="form-control" value="<%= data.folio.comentarios || '' %>" placeholder="Agregar comentarios sobre la operación...">
+      </div>
+      <div class="form-group" style="flex:0">
+        <label>&nbsp;</label>
+        <button class="btn btn-primary" onclick="updateEstado()">Actualizar Estado</button>
+      </div>
+    </div>
+  </div>
+  <% } %>
+
+  <% if (data && data.folio && user.role !== 'admin') { %>
+  <div class="card mb-4">
+    <div class="card-body" style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+      <div>
+        <span style="font-size:12px;color:var(--santander-medium-gray);text-transform:uppercase;font-weight:600">Estado:</span>
+        <span class="badge <%= data.folio.estado === 'Registrado' ? 'badge-registrado' : data.folio.estado === 'Rechazado' ? 'badge-rechazado' : data.folio.estado === 'En Proceso' ? 'badge-en-proceso' : data.folio.estado.includes('Pendiente') ? 'badge-pendiente' : data.folio.estado.includes('Enviado') ? 'badge-enviado' : data.folio.estado.includes('Rechazado por') ? 'badge-rechazado-contraloria' : 'badge-aprobado' %>" style="font-size:13px"><%= data.folio.estado %></span>
+      </div>
+      <% if (data.folio.comentarios) { %>
+      <div>
+        <span style="font-size:12px;color:var(--santander-medium-gray);text-transform:uppercase;font-weight:600">Comentarios:</span>
+        <span style="font-size:13px"><%= data.folio.comentarios %></span>
+      </div>
+      <% } %>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- Section Tabs -->
+  <div class="section-tabs">
+    <button class="section-tab active" onclick="showSection('caratula')">Carátula de Negocios</button>
+    <button class="section-tab" onclick="showSection('actaConstitutiva')">Acta Constitutiva</button>
+    <button class="section-tab" onclick="showSection('actaPoderes')">Acta de Poderes</button>
+    <button class="section-tab" onclick="showSection('contrato')">Tipo de Contrato</button>
+    <button class="section-tab" onclick="showSection('archivos')">Documentos</button>
+  </div>
+
+  <form id="capturaForm" onsubmit="return false;">
+
+  <!-- CARATULA DE NEGOCIOS -->
+  <div id="section-caratula" class="section-content active">
+    <div class="card">
+      <div class="card-header">&#128203; Carátula de Negocios</div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Región</label>
+            <input type="text" name="caratula.region" class="form-control" value="<%= data ? (data.caratula.region || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Nombre Director</label>
+            <input type="text" name="caratula.nombre_director" class="form-control" value="<%= data ? (data.caratula.nombre_director || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Nombre Ejecutivo de Cuenta</label>
+            <input type="text" name="caratula.nombre_ejecutivo" class="form-control" value="<%= data ? (data.caratula.nombre_ejecutivo || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>BUC</label>
+            <input type="text" name="caratula.buc" class="form-control" value="<%= data ? (data.caratula.buc || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Sucursal</label>
+            <input type="text" name="caratula.sucursal" class="form-control" value="<%= data ? (data.caratula.sucursal || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> placeholder="Donde radica su cuenta de cheques">
+          </div>
+          <div class="form-group">
+            <label>Mnemo</label>
+            <input type="text" name="caratula.mnemo" class="form-control" value="<%= data ? (data.caratula.mnemo || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Código de Empresa</label>
+            <input type="text" name="caratula.codigo_empresa" class="form-control" value="<%= data ? (data.caratula.codigo_empresa || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Tipo de Producto</label>
+            <select name="caratula.tipo_producto" class="form-control" <%= mode === 'view' ? 'disabled' : '' %>>
+              <option value="">Seleccionar...</option>
+              <option value="Anticipado" <%= (data && data.caratula.tipo_producto === 'Anticipado') ? 'selected' : '' %>>Anticipado</option>
+              <option value="Vencido" <%= (data && data.caratula.tipo_producto === 'Vencido') ? 'selected' : '' %>>Vencido</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Contrato Altair</label>
+            <input type="text" name="caratula.contrato_altair" class="form-control" value="<%= data ? (data.caratula.contrato_altair || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Razón Social</label>
+            <input type="text" name="caratula.razon_social" class="form-control" value="<%= data ? (data.caratula.razon_social || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Actividad o Giro</label>
+            <input type="text" name="caratula.actividad_giro" class="form-control" value="<%= data ? (data.caratula.actividad_giro || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>RFC</label>
+            <input type="text" name="caratula.rfc" class="form-control" value="<%= data ? (data.caratula.rfc || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> maxlength="13" style="text-transform:uppercase">
+          </div>
+          <div class="form-group">
+            <label>X</label>
+            <input type="text" name="caratula.campo_x" class="form-control" value="<%= data ? (data.caratula.campo_x || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Duración de la Sociedad</label>
+            <input type="text" name="caratula.duracion_sociedad" class="form-control" value="<%= data ? (data.caratula.duracion_sociedad || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Contacto de la Empresa</label>
+            <input type="text" name="caratula.contacto_empresa" class="form-control" value="<%= data ? (data.caratula.contacto_empresa || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Teléfonos</label>
+            <input type="tel" name="caratula.telefonos" class="form-control" value="<%= data ? (data.caratula.telefonos || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Correo de Contacto</label>
+            <input type="email" name="caratula.correo_contacto" class="form-control" value="<%= data ? (data.caratula.correo_contacto || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Tipo de Contrato</label>
+            <input type="text" name="caratula.tipo_contrato" class="form-control" value="<%= data ? (data.caratula.tipo_contrato || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Producto</label>
+            <input type="text" name="caratula.producto" class="form-control" value="<%= data ? (data.caratula.producto || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Con Garantía</label>
+            <select name="caratula.con_garantia" class="form-control" <%= mode === 'view' ? 'disabled' : '' %>>
+              <option value="">Seleccionar...</option>
+              <option value="Si" <%= (data && data.caratula.con_garantia === 'Si') ? 'selected' : '' %>>Sí</option>
+              <option value="No" <%= (data && data.caratula.con_garantia === 'No') ? 'selected' : '' %>>No</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Aforo % (Confirming siempre 100)</label>
+            <input type="text" name="caratula.aforo_porcentaje" class="form-control" value="<%= data ? (data.caratula.aforo_porcentaje || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> placeholder="%">
+          </div>
+          <div class="form-group">
+            <label>Trámite SIG</label>
+            <input type="text" name="caratula.tramite_sig" class="form-control" value="<%= data ? (data.caratula.tramite_sig || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Número de Garantía</label>
+            <input type="text" name="caratula.numero_garantia" class="form-control" value="<%= data ? (data.caratula.numero_garantia || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group full-width">
+            <label>Obligados Solidarios (953) - Separar con coma</label>
+            <textarea name="caratula.obligados_solidarios" class="form-control" <%= mode === 'view' ? 'readonly' : '' %> placeholder="Nombre 1, Nombre 2, ..."><%= data ? (data.caratula.obligados_solidarios || '') : '' %></textarea>
+          </div>
+          <div class="form-group full-width">
+            <label>Fiador (951) - Separar con coma</label>
+            <textarea name="caratula.fiador" class="form-control" <%= mode === 'view' ? 'readonly' : '' %> placeholder="Nombre 1, Nombre 2, ..."><%= data ? (data.caratula.fiador || '') : '' %></textarea>
+          </div>
+          <div class="form-group full-width">
+            <label>Personales Sociedades Controladoras (954) - Separar con coma</label>
+            <textarea name="caratula.personales_sociedades" class="form-control" <%= mode === 'view' ? 'readonly' : '' %> placeholder="Nombre 1, Nombre 2, ..."><%= data ? (data.caratula.personales_sociedades || '') : '' %></textarea>
+          </div>
+          <div class="form-group">
+            <label>Monto de la Línea</label>
+            <input type="text" name="caratula.monto_linea" class="form-control" value="<%= data ? (data.caratula.monto_linea || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> placeholder="$">
+          </div>
+          <div class="form-group">
+            <label>Margen</label>
+            <input type="text" name="caratula.margen" class="form-control" value="<%= data ? (data.caratula.margen || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Comisiones (%)</label>
+            <input type="text" name="caratula.comisiones" class="form-control" value="<%= data ? (data.caratula.comisiones || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> placeholder="%">
+          </div>
+          <div class="form-group">
+            <label>Vigencia de la Línea</label>
+            <input type="text" name="caratula.vigencia_linea" class="form-control" value="<%= data ? (data.caratula.vigencia_linea || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Plazo de la Disposición</label>
+            <input type="text" name="caratula.plazo_disposicion" class="form-control" value="<%= data ? (data.caratula.plazo_disposicion || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Aforo</label>
+            <input type="text" name="caratula.aforo" class="form-control" value="<%= data ? (data.caratula.aforo || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTA CONSTITUTIVA -->
+  <div id="section-actaConstitutiva" class="section-content">
+    <div class="card">
+      <div class="card-header secondary">&#128220; Acta Constitutiva</div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Número</label>
+            <input type="text" name="actaConstitutiva.numero" class="form-control" value="<%= data ? (data.actaConstitutiva.numero || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Lugar y Fecha del Acta</label>
+            <input type="text" name="actaConstitutiva.lugar_fecha_acta" class="form-control" value="<%= data ? (data.actaConstitutiva.lugar_fecha_acta || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Nombre de Notario</label>
+            <input type="text" name="actaConstitutiva.nombre_notario" class="form-control" value="<%= data ? (data.actaConstitutiva.nombre_notario || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Número Notario</label>
+            <input type="text" name="actaConstitutiva.numero_notario" class="form-control" value="<%= data ? (data.actaConstitutiva.numero_notario || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Número de Registro Público</label>
+            <input type="text" name="actaConstitutiva.numero_registro_publico" class="form-control" value="<%= data ? (data.actaConstitutiva.numero_registro_publico || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Lugar y Fecha del Registro</label>
+            <input type="text" name="actaConstitutiva.lugar_fecha_registro" class="form-control" value="<%= data ? (data.actaConstitutiva.lugar_fecha_registro || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTA DE PODERES -->
+  <div id="section-actaPoderes" class="section-content">
+    <div class="card">
+      <div class="card-header secondary">&#128220; Acta de Poderes</div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Número</label>
+            <input type="text" name="actaPoderes.numero" class="form-control" value="<%= data ? (data.actaPoderes.numero || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Lugar y Fecha del Acta</label>
+            <input type="text" name="actaPoderes.lugar_fecha_acta" class="form-control" value="<%= data ? (data.actaPoderes.lugar_fecha_acta || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Nombre de Notario</label>
+            <input type="text" name="actaPoderes.nombre_notario" class="form-control" value="<%= data ? (data.actaPoderes.nombre_notario || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Número Notario</label>
+            <input type="text" name="actaPoderes.numero_notario" class="form-control" value="<%= data ? (data.actaPoderes.numero_notario || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Número de Registro Público</label>
+            <input type="text" name="actaPoderes.numero_registro_publico" class="form-control" value="<%= data ? (data.actaPoderes.numero_registro_publico || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Lugar y Fecha del Registro</label>
+            <input type="text" name="actaPoderes.lugar_fecha_registro" class="form-control" value="<%= data ? (data.actaPoderes.lugar_fecha_registro || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Tipo de Poder</label>
+            <input type="text" name="actaPoderes.tipo_poder" class="form-control" value="<%= data ? (data.actaPoderes.tipo_poder || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+          <div class="form-group">
+            <label>Nombre de Identificación</label>
+            <input type="text" name="actaPoderes.nombre_identificacion" class="form-control" value="<%= data ? (data.actaPoderes.nombre_identificacion || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TIPO DE CONTRATO -->
+  <div id="section-contrato" class="section-content">
+    <div class="card">
+      <div class="card-header">&#128196; Tipo de Contrato</div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="form-group full-width">
+            <label>Seleccione el Tipo de Contrato</label>
+            <select name="contratoTipo.tipo_contrato" id="tipoContratoSelect" class="form-control" onchange="toggleContratoFields()" <%= mode === 'view' ? 'disabled' : '' %>>
+              <option value="">Seleccionar tipo de contrato...</option>
+              <option value="JUR-164" <%= (data && data.contratoTipo && data.contratoTipo.tipo_contrato === 'JUR-164') ? 'selected' : '' %>>JUR-164 Interés anticipado</option>
+              <option value="JUR-875" <%= (data && data.contratoTipo && data.contratoTipo.tipo_contrato === 'JUR-875') ? 'selected' : '' %>>JUR-875 Interés al vencimiento</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JUR-164 Fields -->
+    <div id="jur164Fields" class="<%= (data && data.contratoTipo && data.contratoTipo.tipo_contrato === 'JUR-164') ? '' : 'hidden' %>">
+      <div class="card">
+        <div class="card-header">&#128196; JUR-164 - Interés Anticipado</div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Fecha</label>
+              <input type="date" name="jur164.fecha" class="form-control" value="<%= data ? (data.jur164.fecha || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Apoderado del Banco 1</label>
+              <input type="text" name="jur164.apoderado_banco_1" class="form-control" value="<%= data ? (data.jur164.apoderado_banco_1 || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Apoderado del Banco 2</label>
+              <input type="text" name="jur164.apoderado_banco_2" class="form-control" value="<%= data ? (data.jur164.apoderado_banco_2 || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Razón Social</label>
+              <input type="text" name="jur164.razon_social" class="form-control" value="<%= data ? (data.jur164.razon_social || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Servicio de Banca Electrónica</label>
+              <input type="text" name="jur164.servicio_banca_electronica" class="form-control" value="<%= data ? (data.jur164.servicio_banca_electronica || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Número de Contrato Banca Electrónica</label>
+              <input type="text" name="jur164.numero_contrato_banca" class="form-control" value="<%= data ? (data.jur164.numero_contrato_banca || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Actividad o Giro del Negocio</label>
+              <input type="text" name="jur164.actividad_giro" class="form-control" value="<%= data ? (data.jur164.actividad_giro || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>RFC (Cliente)</label>
+              <input type="text" name="jur164.rfc_cliente" class="form-control" value="<%= data ? (data.jur164.rfc_cliente || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> maxlength="13" style="text-transform:uppercase">
+            </div>
+            <div class="form-group">
+              <label>RFC (Obligado)</label>
+              <input type="text" name="jur164.rfc_obligado" class="form-control" value="<%= data ? (data.jur164.rfc_obligado || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> maxlength="13" style="text-transform:uppercase">
+            </div>
+            <div class="form-group">
+              <label>Código de Cliente (BUC)</label>
+              <input type="text" name="jur164.codigo_cliente_buc" class="form-control" value="<%= data ? (data.jur164.codigo_cliente_buc || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Nacionalidad</label>
+              <input type="text" name="jur164.nacionalidad" class="form-control" value="<%= data ? (data.jur164.nacionalidad || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Entidad Federativa</label>
+              <input type="text" name="jur164.entidad_federativa" class="form-control" value="<%= data ? (data.jur164.entidad_federativa || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Teléfono (Cliente)</label>
+              <input type="tel" name="jur164.telefono" class="form-control" value="<%= data ? (data.jur164.telefono || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group full-width">
+              <label>Representado por (Apoderados del Cliente)</label>
+              <textarea name="jur164.representado_por_cliente" class="form-control" <%= mode === 'view' ? 'readonly' : '' %>><%= data ? (data.jur164.representado_por_cliente || '') : '' %></textarea>
+            </div>
+
+            <div class="form-group full-width" style="border-top:2px solid var(--santander-border);padding-top:16px;margin-top:8px">
+              <label style="color:var(--santander-red);font-size:14px">Fiadores u Obligados</label>
+            </div>
+            <div class="form-group">
+              <label>Nacionalidad</label>
+              <input type="text" name="jur164.fiadores_nacionalidad" class="form-control" value="<%= data ? (data.jur164.fiadores_nacionalidad || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>RFC</label>
+              <input type="text" name="jur164.fiadores_rfc" class="form-control" value="<%= data ? (data.jur164.fiadores_rfc || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> maxlength="13" style="text-transform:uppercase">
+            </div>
+            <div class="form-group">
+              <label>Régimen Matrimonial</label>
+              <input type="text" name="jur164.fiadores_regimen_matrimonial" class="form-control" value="<%= data ? (data.jur164.fiadores_regimen_matrimonial || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group full-width">
+              <label>Representado por (Apoderados del Obligado)</label>
+              <textarea name="jur164.fiadores_representado_por" class="form-control" <%= mode === 'view' ? 'readonly' : '' %>><%= data ? (data.jur164.fiadores_representado_por || '') : '' %></textarea>
+            </div>
+
+            <div class="form-group full-width" style="border-top:2px solid var(--santander-border);padding-top:16px;margin-top:8px">
+              <label style="color:var(--santander-red);font-size:14px">Condiciones del Contrato</label>
+            </div>
+            <div class="form-group">
+              <label>Moneda (Divisa)</label>
+              <input type="text" name="jur164.moneda" class="form-control" value="<%= data ? (data.jur164.moneda || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Cuenta de Cheques</label>
+              <input type="text" name="jur164.cuenta_cheques" class="form-control" value="<%= data ? (data.jur164.cuenta_cheques || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Monto del Contrato (Número)</label>
+              <input type="text" name="jur164.monto_contrato_numero" class="form-control" value="<%= data ? (data.jur164.monto_contrato_numero || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> placeholder="$">
+            </div>
+            <div class="form-group">
+              <label>Monto del Contrato (Letra)</label>
+              <input type="text" name="jur164.monto_contrato_letra" class="form-control" value="<%= data ? (data.jur164.monto_contrato_letra || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group full-width">
+              <label>Condiciones Especiales</label>
+              <textarea name="jur164.condiciones_especiales" class="form-control" <%= mode === 'view' ? 'readonly' : '' %>><%= data ? (data.jur164.condiciones_especiales || '') : '' %></textarea>
+            </div>
+            <div class="form-group full-width">
+              <label>Condiciones de Operación</label>
+              <textarea name="jur164.condiciones_operacion" class="form-control" <%= mode === 'view' ? 'readonly' : '' %>><%= data ? (data.jur164.condiciones_operacion || '') : '' %></textarea>
+            </div>
+            <div class="form-group">
+              <label>Ampliación de Documentos</label>
+              <input type="text" name="jur164.ampliacion_documentos" class="form-control" value="<%= data ? (data.jur164.ampliacion_documentos || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Días Máx. Ampliación de Plazo</label>
+              <input type="number" name="jur164.dias_max_ampliacion" class="form-control" value="<%= data ? (data.jur164.dias_max_ampliacion || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Puntos Adicionales Ampliación</label>
+              <input type="text" name="jur164.puntos_adicionales_ampliacion" class="form-control" value="<%= data ? (data.jur164.puntos_adicionales_ampliacion || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Días de Anticipación para el Cargo</label>
+              <input type="number" name="jur164.dias_anticipacion_cargo" class="form-control" value="<%= data ? (data.jur164.dias_anticipacion_cargo || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Tipo de Cargo</label>
+              <select name="jur164.tipo_cargo" class="form-control" <%= mode === 'view' ? 'disabled' : '' %>>
+                <option value="">Seleccionar...</option>
+                <option value="Total" <%= (data && data.jur164.tipo_cargo === 'Total') ? 'selected' : '' %>>Total</option>
+                <option value="Por factura" <%= (data && data.jur164.tipo_cargo === 'Por factura') ? 'selected' : '' %>>Por factura</option>
+                <option value="Por remesa" <%= (data && data.jur164.tipo_cargo === 'Por remesa') ? 'selected' : '' %>>Por remesa</option>
+                <option value="Por referencia" <%= (data && data.jur164.tipo_cargo === 'Por referencia') ? 'selected' : '' %>>Por referencia</option>
+                <option value="Por proveedor" <%= (data && data.jur164.tipo_cargo === 'Por proveedor') ? 'selected' : '' %>>Por proveedor</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JUR-875 Fields -->
+    <div id="jur875Fields" class="<%= (data && data.contratoTipo && data.contratoTipo.tipo_contrato === 'JUR-875') ? '' : 'hidden' %>">
+      <div class="card">
+        <div class="card-header">&#128196; JUR-875 - Interés al Vencimiento</div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Fecha</label>
+              <input type="date" name="jur875.fecha" class="form-control" value="<%= data ? (data.jur875.fecha || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Representante Banco 1</label>
+              <input type="text" name="jur875.representante_banco_1" class="form-control" value="<%= data ? (data.jur875.representante_banco_1 || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Representante Banco 2</label>
+              <input type="text" name="jur875.representante_banco_2" class="form-control" value="<%= data ? (data.jur875.representante_banco_2 || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Razón Social</label>
+              <input type="text" name="jur875.razon_social" class="form-control" value="<%= data ? (data.jur875.razon_social || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Servicio Banca Electrónica</label>
+              <input type="text" name="jur875.servicio_banca_electronica" class="form-control" value="<%= data ? (data.jur875.servicio_banca_electronica || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>N° de Contrato de Banca Electrónica</label>
+              <input type="text" name="jur875.numero_contrato_banca" class="form-control" value="<%= data ? (data.jur875.numero_contrato_banca || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Actividad o Giro del Negocio</label>
+              <input type="text" name="jur875.actividad_giro" class="form-control" value="<%= data ? (data.jur875.actividad_giro || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>RFC</label>
+              <input type="text" name="jur875.rfc" class="form-control" value="<%= data ? (data.jur875.rfc || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> maxlength="13" style="text-transform:uppercase">
+            </div>
+            <div class="form-group">
+              <label>Código de Cliente (BUC)</label>
+              <input type="text" name="jur875.codigo_cliente_buc" class="form-control" value="<%= data ? (data.jur875.codigo_cliente_buc || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Nacionalidad</label>
+              <input type="text" name="jur875.nacionalidad" class="form-control" value="<%= data ? (data.jur875.nacionalidad || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Entidad Federativa</label>
+              <input type="text" name="jur875.entidad_federativa" class="form-control" value="<%= data ? (data.jur875.entidad_federativa || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Teléfono del Cliente</label>
+              <input type="tel" name="jur875.telefono" class="form-control" value="<%= data ? (data.jur875.telefono || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group full-width">
+              <label>Obligados Solidarios y/o Fiadores</label>
+              <textarea name="jur875.obligados_solidarios" class="form-control" <%= mode === 'view' ? 'readonly' : '' %>><%= data ? (data.jur875.obligados_solidarios || '') : '' %></textarea>
+            </div>
+            <div class="form-group full-width">
+              <label>Representado por (Apoderados del Cliente)</label>
+              <textarea name="jur875.representado_por_cliente" class="form-control" <%= mode === 'view' ? 'readonly' : '' %>><%= data ? (data.jur875.representado_por_cliente || '') : '' %></textarea>
+            </div>
+
+            <div class="form-group full-width" style="border-top:2px solid var(--santander-border);padding-top:16px;margin-top:8px">
+              <label style="color:var(--santander-red);font-size:14px">Obligado Solidario</label>
+            </div>
+            <div class="form-group">
+              <label>Nacionalidad</label>
+              <input type="text" name="jur875.obligado_nacionalidad" class="form-control" value="<%= data ? (data.jur875.obligado_nacionalidad || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>RFC</label>
+              <input type="text" name="jur875.obligado_rfc" class="form-control" value="<%= data ? (data.jur875.obligado_rfc || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> maxlength="13" style="text-transform:uppercase">
+            </div>
+            <div class="form-group">
+              <label>Régimen Matrimonial</label>
+              <input type="text" name="jur875.obligado_regimen_matrimonial" class="form-control" value="<%= data ? (data.jur875.obligado_regimen_matrimonial || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group full-width">
+              <label>Representado por (Apoderados del Obligado Solidario)</label>
+              <textarea name="jur875.obligado_representado_por" class="form-control" <%= mode === 'view' ? 'readonly' : '' %>><%= data ? (data.jur875.obligado_representado_por || '') : '' %></textarea>
+            </div>
+
+            <div class="form-group full-width" style="border-top:2px solid var(--santander-border);padding-top:16px;margin-top:8px">
+              <label style="color:var(--santander-red);font-size:14px">Condiciones del Contrato</label>
+            </div>
+            <div class="form-group">
+              <label>Moneda (Divisa)</label>
+              <input type="text" name="jur875.moneda" class="form-control" value="<%= data ? (data.jur875.moneda || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Cuenta de Cheques</label>
+              <input type="text" name="jur875.cuenta_cheques" class="form-control" value="<%= data ? (data.jur875.cuenta_cheques || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Monto del Contrato (Número)</label>
+              <input type="text" name="jur875.monto_contrato_numero" class="form-control" value="<%= data ? (data.jur875.monto_contrato_numero || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> placeholder="$">
+            </div>
+            <div class="form-group">
+              <label>Monto del Contrato (Letra)</label>
+              <input type="text" name="jur875.monto_contrato_letra" class="form-control" value="<%= data ? (data.jur875.monto_contrato_letra || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group full-width">
+              <label>Condiciones Especiales</label>
+              <textarea name="jur875.condiciones_especiales" class="form-control" <%= mode === 'view' ? 'readonly' : '' %>><%= data ? (data.jur875.condiciones_especiales || '') : '' %></textarea>
+            </div>
+            <div class="form-group full-width">
+              <label>Condiciones de Operación</label>
+              <textarea name="jur875.condiciones_operacion" class="form-control" <%= mode === 'view' ? 'readonly' : '' %>><%= data ? (data.jur875.condiciones_operacion || '') : '' %></textarea>
+            </div>
+            <div class="form-group">
+              <label>Plazo de Documentos</label>
+              <input type="text" name="jur875.plazo_documentos" class="form-control" value="<%= data ? (data.jur875.plazo_documentos || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Días Máx. Ampliación de Documentos</label>
+              <input type="number" name="jur875.dias_max_ampliacion" class="form-control" value="<%= data ? (data.jur875.dias_max_ampliacion || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Puntos Adicionales Ampliación</label>
+              <input type="text" name="jur875.puntos_adicionales_ampliacion" class="form-control" value="<%= data ? (data.jur875.puntos_adicionales_ampliacion || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Días de Anticipación para el Cargo</label>
+              <input type="number" name="jur875.dias_anticipacion_cargo" class="form-control" value="<%= data ? (data.jur875.dias_anticipacion_cargo || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %>>
+            </div>
+            <div class="form-group">
+              <label>Tipo de Cargo</label>
+              <select name="jur875.tipo_cargo" class="form-control" <%= mode === 'view' ? 'disabled' : '' %>>
+                <option value="">Seleccionar...</option>
+                <option value="Total" <%= (data && data.jur875.tipo_cargo === 'Total') ? 'selected' : '' %>>Total</option>
+                <option value="Por factura" <%= (data && data.jur875.tipo_cargo === 'Por factura') ? 'selected' : '' %>>Por factura</option>
+                <option value="Por remesa" <%= (data && data.jur875.tipo_cargo === 'Por remesa') ? 'selected' : '' %>>Por remesa</option>
+                <option value="Por referencia" <%= (data && data.jur875.tipo_cargo === 'Por referencia') ? 'selected' : '' %>>Por referencia</option>
+                <option value="Por proveedor" <%= (data && data.jur875.tipo_cargo === 'Por proveedor') ? 'selected' : '' %>>Por proveedor</option>
+              </select>
+            </div>
+
+            <div class="form-group full-width" style="border-top:2px solid var(--santander-border);padding-top:16px;margin-top:8px">
+              <label style="color:var(--santander-red);font-size:14px">Comisión por Factoraje</label>
+            </div>
+            <div class="form-group">
+              <label>Hasta 30 días - Importe * %</label>
+              <input type="text" name="jur875.comision_hasta_30" class="form-control" value="<%= data ? (data.jur875.comision_hasta_30 || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> placeholder="0.0%">
+            </div>
+            <div class="form-group">
+              <label>De 31 a 60 días - Importe * %</label>
+              <input type="text" name="jur875.comision_31_60" class="form-control" value="<%= data ? (data.jur875.comision_31_60 || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> placeholder="0.0%">
+            </div>
+            <div class="form-group">
+              <label>De 61 a 90 días - Importe * %</label>
+              <input type="text" name="jur875.comision_61_90" class="form-control" value="<%= data ? (data.jur875.comision_61_90 || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> placeholder="0.0%">
+            </div>
+            <div class="form-group">
+              <label>Mayor a 91 días - Importe * %</label>
+              <input type="text" name="jur875.comision_mayor_91" class="form-control" value="<%= data ? (data.jur875.comision_mayor_91 || '') : '' %>" <%= mode === 'view' ? 'readonly' : '' %> placeholder="0.0%">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARCHIVOS / DOCUMENTOS -->
+  <div id="section-archivos" class="section-content">
+    <div class="card">
+      <div class="card-header">&#128206; Documentos del Cliente</div>
+      <div class="card-body">
+        <% if (mode !== 'view') { %>
+        <div class="dropzone" id="dropzone">
+          <div class="dropzone-icon">&#128449;</div>
+          <div class="dropzone-text">
+            Arrastra y suelta archivos aquí o <strong>haz clic para seleccionar</strong>
+          </div>
+          <input type="file" id="fileInput" multiple style="display:none">
+        </div>
+        <% } %>
+
+        <% if (!folio) { %>
+        <p class="mt-4" style="color:var(--santander-medium-gray);text-align:center;font-size:13px">
+          Los documentos se podrán cargar después de guardar el folio.
+        </p>
+        <% } %>
+
+        <ul class="file-list" id="fileList">
+          <% if (data && data.archivos && data.archivos.length > 0) { %>
+            <% data.archivos.forEach(function(archivo) { %>
+              <li class="file-item" data-id="<%= archivo.id %>">
+                <div class="file-item-info">
+                  <span class="file-item-icon">&#128196;</span>
+                  <div>
+                    <div class="file-item-name"><%= archivo.nombre_original %></div>
+                    <div class="file-item-size"><%= (archivo.tamano / 1024).toFixed(1) %> KB</div>
+                  </div>
+                </div>
+                <div class="file-item-actions">
+                  <a href="/api/archivos/<%= archivo.id %>/download" class="btn-icon" title="Descargar">&#11015;</a>
+                  <% if (mode !== 'view') { %>
+                  <button class="btn-icon delete" title="Eliminar" onclick="deleteFile(<%= archivo.id %>)">&#10006;</button>
+                  <% } %>
+                </div>
+              </li>
+            <% }); %>
+          <% } %>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  </form>
+
+  <!-- Action Buttons -->
+  <% if (mode !== 'view') { %>
+  <div style="display:flex;gap:12px;justify-content:flex-end;padding:20px 0">
+    <a href="/consulta" class="btn btn-secondary">Cancelar</a>
+    <% if (mode === 'create') { %>
+    <button class="btn btn-primary btn-lg" onclick="saveNew()">&#128190; Guardar y Generar Folio</button>
+    <% } else { %>
+    <button class="btn btn-primary btn-lg" onclick="saveExisting()">&#128190; Guardar Cambios</button>
+    <% } %>
+  </div>
+  <% } %>
+</div>
+
+<script>
+const MODE = '<%= mode %>';
+const FOLIO = '<%= folio || "" %>';
+const USER_ROLE = '<%= user.role %>';
+
+function showSection(name) {
+  document.querySelectorAll('.section-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.section-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('section-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function toggleContratoFields() {
+  const val = document.getElementById('tipoContratoSelect').value;
+  document.getElementById('jur164Fields').classList.toggle('hidden', val !== 'JUR-164');
+  document.getElementById('jur875Fields').classList.toggle('hidden', val !== 'JUR-875');
+}
+
+function gatherFormData() {
+  const data = { caratula: {}, actaConstitutiva: {}, actaPoderes: {}, contratoTipo: {}, jur164: {}, jur875: {} };
+  const form = document.getElementById('capturaForm');
+  const inputs = form.querySelectorAll('input, select, textarea');
+  inputs.forEach(input => {
+    if (!input.name) return;
+    const parts = input.name.split('.');
+    if (parts.length === 2) {
+      const section = parts[0];
+      const field = parts[1];
+      if (data[section] !== undefined) {
+        data[section][field] = input.value;
+      }
+    }
+  });
+  return data;
+}
+
+function showToast(message, type) {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = 'toast ' + (type || '');
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 4000);
+}
+
+async function saveNew() {
+  const data = gatherFormData();
+  try {
+    const resp = await fetch('/api/folios', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const result = await resp.json();
+    if (result.success) {
+      showToast('Folio generado: ' + result.folio, 'success');
+      setTimeout(() => window.location.href = '/folio/' + result.folio, 1000);
+    } else {
+      showToast('Error: ' + (result.error || 'Error desconocido'), 'error');
+    }
+  } catch (err) {
+    showToast('Error de conexión', 'error');
+  }
+}
+
+async function saveExisting() {
+  if (!FOLIO) return;
+  const data = gatherFormData();
+  try {
+    const resp = await fetch('/api/folios/' + FOLIO, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const result = await resp.json();
+    if (result.success) {
+      showToast('Información actualizada correctamente', 'success');
+    } else {
+      showToast('Error: ' + (result.error || 'Error desconocido'), 'error');
+    }
+  } catch (err) {
+    showToast('Error de conexión', 'error');
+  }
+}
+
+async function updateEstado() {
+  if (!FOLIO) return;
+  const estado = document.getElementById('estadoSelect').value;
+  const comentarios = document.getElementById('comentariosInput').value;
+  try {
+    const resp = await fetch('/api/folios/' + FOLIO + '/estado', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ estado, comentarios })
+    });
+    const result = await resp.json();
+    if (result.success) {
+      showToast('Estado actualizado a: ' + estado, 'success');
+    } else {
+      showToast('Error: ' + (result.error || 'Error desconocido'), 'error');
+    }
+  } catch (err) {
+    showToast('Error de conexión', 'error');
+  }
+}
+
+// File upload with drag & drop
+if (document.getElementById('dropzone')) {
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+
+  dropzone.addEventListener('click', () => {
+    if (FOLIO) fileInput.click();
+    else showToast('Primero guarde el folio para poder subir documentos', 'error');
+  });
+
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  });
+
+  dropzone.addEventListener('dragleave', () => {
+    dropzone.classList.remove('dragover');
+  });
+
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (!FOLIO) { showToast('Primero guarde el folio', 'error'); return; }
+    uploadFiles(e.dataTransfer.files);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length > 0) uploadFiles(fileInput.files);
+  });
+}
+
+async function uploadFiles(files) {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append('files', file);
+  }
+  try {
+    const resp = await fetch('/api/folios/' + FOLIO + '/archivos', {
+      method: 'POST',
+      body: formData
+    });
+    const result = await resp.json();
+    if (result.success) {
+      showToast(result.files.length + ' archivo(s) subido(s)', 'success');
+      setTimeout(() => location.reload(), 500);
+    } else {
+      showToast('Error al subir archivos', 'error');
+    }
+  } catch (err) {
+    showToast('Error de conexión', 'error');
+  }
+}
+
+async function deleteFile(id) {
+  if (!confirm('¿Está seguro de eliminar este archivo?')) return;
+  try {
+    const resp = await fetch('/api/archivos/' + id, { method: 'DELETE' });
+    const result = await resp.json();
+    if (result.success) {
+      const item = document.querySelector('.file-item[data-id="' + id + '"]');
+      if (item) item.remove();
+      showToast('Archivo eliminado', 'success');
+    }
+  } catch (err) {
+    showToast('Error de conexión', 'error');
+  }
+}
+</script>
+<%- include('layout-footer') %>

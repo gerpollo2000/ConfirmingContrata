@@ -1,0 +1,130 @@
+<%- include('layout-header') %>
+<div class="container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Consulta de Folios</h1>
+      <p class="page-subtitle">Busque y consulte operaciones de factoraje</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">&#128269; Filtros de Búsqueda</div>
+    <div class="card-body">
+      <div class="filters-bar">
+        <input type="text" id="searchInput" class="form-control" placeholder="Buscar por folio, razón social, BUC o comentarios...">
+        <select id="estadoFilter" class="form-control">
+          <option value="">Todos los estados</option>
+          <option value="Registrado">Registrado</option>
+          <option value="Rechazado">Rechazado</option>
+          <option value="En Proceso">En Proceso</option>
+          <option value="Pendiente de Información">Pendiente de Información</option>
+          <option value="Enviado a Contraloría">Enviado a Contraloría</option>
+          <option value="Rechazado por Contraloría">Rechazado por Contraloría</option>
+          <option value="Aprobado por Contraloría">Aprobado por Contraloría</option>
+        </select>
+        <button class="btn btn-primary" onclick="loadFolios()">&#128269; Buscar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">&#128203; Relación de Folios</div>
+    <div class="card-body">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Razón Social</th>
+              <th>BUC</th>
+              <th>Estado</th>
+              <th>Comentarios</th>
+              <th>Fecha Registro</th>
+              <th>Última Actualización</th>
+            </tr>
+          </thead>
+          <tbody id="foliosTableBody">
+            <tr><td colspan="7" class="text-center" style="padding:40px;color:var(--santander-medium-gray)">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination" id="paginationContainer"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentPage = 1;
+
+function getEstadoBadgeClass(estado) {
+  const map = {
+    'Registrado': 'badge-registrado',
+    'Rechazado': 'badge-rechazado',
+    'En Proceso': 'badge-en-proceso',
+    'Pendiente de Información': 'badge-pendiente',
+    'Enviado a Contraloría': 'badge-enviado',
+    'Rechazado por Contraloría': 'badge-rechazado-contraloria',
+    'Aprobado por Contraloría': 'badge-aprobado'
+  };
+  return map[estado] || 'badge-registrado';
+}
+
+function formatDate(dateStr) {
+  if (!dateStr) return '-';
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('es-MX', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+async function loadFolios(page) {
+  if (page) currentPage = page;
+  const search = document.getElementById('searchInput').value;
+  const estado = document.getElementById('estadoFilter').value;
+  const params = new URLSearchParams({ page: currentPage, limit: 20 });
+  if (search) params.set('search', search);
+  if (estado) params.set('estado', estado);
+
+  try {
+    const resp = await fetch('/api/folios?' + params.toString());
+    const result = await resp.json();
+    const tbody = document.getElementById('foliosTableBody');
+
+    if (result.data.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center" style="padding:40px;color:var(--santander-medium-gray)">No se encontraron resultados</td></tr>';
+    } else {
+      tbody.innerHTML = result.data.map(row => `
+        <tr onclick="window.location.href='/folio/${row.folio}'">
+          <td><strong style="color:var(--santander-red)">${row.folio}</strong></td>
+          <td>${row.razon_social || '-'}</td>
+          <td>${row.buc || '-'}</td>
+          <td><span class="badge ${getEstadoBadgeClass(row.estado)}">${row.estado}</span></td>
+          <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${row.comentarios || '-'}</td>
+          <td>${formatDate(row.created_at)}</td>
+          <td>${formatDate(row.updated_at)}</td>
+        </tr>
+      `).join('');
+    }
+
+    // Pagination
+    const totalPages = Math.ceil(result.total / result.limit);
+    const pag = document.getElementById('paginationContainer');
+    if (totalPages > 1) {
+      pag.innerHTML = `
+        <button ${currentPage <= 1 ? 'disabled' : ''} onclick="loadFolios(${currentPage - 1})">&#8592; Anterior</button>
+        <span class="page-info">Página ${currentPage} de ${totalPages} (${result.total} registros)</span>
+        <button ${currentPage >= totalPages ? 'disabled' : ''} onclick="loadFolios(${currentPage + 1})">Siguiente &#8594;</button>
+      `;
+    } else {
+      pag.innerHTML = result.total > 0 ? `<span class="page-info">${result.total} registro(s)</span>` : '';
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+document.getElementById('searchInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') { currentPage = 1; loadFolios(); }
+});
+
+loadFolios();
+</script>
+<%- include('layout-footer') %>
