@@ -1,0 +1,68 @@
+<%- include('layout-header') %>
+<div class="container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Panel Principal</h1>
+      <p class="page-subtitle">Sistema de Gestión de Factoraje - Banco Santander</p>
+    </div>
+  </div>
+
+  <div class="dashboard-cards">
+    <% if (user.role !== 'consulta') { %>
+    <a href="/captura" class="dash-card">
+      <div class="dash-card-icon">&#128221;</div>
+      <div class="dash-card-title">Nueva Captura</div>
+      <div class="dash-card-desc">Registrar nueva operación de factoraje</div>
+    </a>
+    <% } %>
+    <a href="/consulta" class="dash-card">
+      <div class="dash-card-icon">&#128269;</div>
+      <div class="dash-card-title">Consulta de Folios</div>
+      <div class="dash-card-desc">Buscar y consultar operaciones existentes</div>
+    </a>
+    <% if (user.role === 'admin') { %>
+    <a href="/consulta" class="dash-card">
+      <div class="dash-card-icon">&#9881;</div>
+      <div class="dash-card-title">Gestión de Estados</div>
+      <div class="dash-card-desc">Actualizar estados y agregar comentarios</div>
+    </a>
+    <% } %>
+  </div>
+
+  <div class="card">
+    <div class="card-header">Información del Sistema</div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Usuario</label>
+          <div style="padding:8px 0;font-weight:600"><%= user.full_name %></div>
+        </div>
+        <div class="form-group">
+          <label>Perfil</label>
+          <div style="padding:8px 0">
+            <% if (user.role === 'consulta') { %>
+              <span class="badge badge-registrado">Solo Consulta</span>
+            <% } else if (user.role === 'captura') { %>
+              <span class="badge badge-en-proceso">Captura y Modificación</span>
+            <% } else { %>
+              <span class="badge badge-aprobado">Administrador</span>
+            <% } %>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Permisos</label>
+          <div style="padding:8px 0;font-size:13px;color:var(--santander-medium-gray)">
+            <% if (user.role === 'consulta') { %>
+              Puede consultar información de folios y descargar documentos
+            <% } else if (user.role === 'captura') { %>
+              Puede crear, modificar información y subir documentos
+            <% } else { %>
+              Puede cambiar estados de operación, agregar comentarios, crear y modificar información
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<%- include('layout-footer') %>

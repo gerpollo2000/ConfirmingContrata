@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Santander - Factoraje</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="navbar-brand">
+      <span class="logo-icon">S</span>
+      Santander Factoraje
+    </a>
+    <ul class="navbar-nav">
+      <li><a href="/">Inicio</a></li>
+      <% if (user && user.role !== 'consulta') { %>
+        <li><a href="/captura">Nueva Captura</a></li>
+      <% } %>
+      <li><a href="/consulta">Consulta</a></li>
+    </ul>
+    <div class="navbar-user">
+      <span class="user-badge"><%= user ? user.role : '' %></span>
+      <span style="font-size:13px;color:#fff"><%= user ? user.full_name : '' %></span>
+      <a href="/logout" class="btn-logout">Salir</a>
+    </div>
+  </nav>
+  <div class="toast-container" id="toastContainer"></div>

@@ -1,0 +1,20 @@
+app = "santander-factoraje"
+primary_region = "dfw"
+
+[build]
+
+[env]
+  PORT = "8080"
+  DB_PATH = "/data/santander.db"
+  UPLOAD_DIR = "/data/uploads"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[mounts]
+  source = "santander_data"
+  destination = "/data"
